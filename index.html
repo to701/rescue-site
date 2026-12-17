@@ -554,6 +554,13 @@
   }
   .dl-card .btn{align-self:flex-start}
   .dl-grid--two{grid-template-columns:repeat(2,1fr)}
+  .dl-grid--three{grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:1024px){
+    .dl-grid--three{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:640px){
+    .dl-grid--three{grid-template-columns:1fr}
+  }
   .dl-hash{
     margin:18px 0 0;
     font-family:var(--mono);
@@ -902,7 +909,7 @@
             <a class="btn btn-primary" href="#download" data-nav="download">去下载区</a>
             <a class="btn btn-ghost" href="#flow">看八步流程</a>
           </div>
-          <p class="hero-note rise" style="--d:.36s">支持安卓 8 以上 · 电脑端 46 MB · 手机端 10.3 MB · 无账号、无遥测 · 特征库可热更</p>
+          <p class="hero-note rise" style="--d:.36s">安卓 8 以上 · 电脑端 46 MB · 手机端 10.3 MB · 没电脑也能用另一台手机救 · 无账号、无遥测</p>
         </div>
 
         <div class="hero-card rise" style="--d:.22s">
@@ -1304,7 +1311,7 @@
           <p class="sec-sub">两端跑的是同一套急救流程。手机还能动，就在手机上做；手机已经点不动了，就把线插到电脑上，由电脑端接管。安装包已用固定发布证书签名，可直接覆盖安装。</p>
         </div>
 
-        <div class="dl-grid dl-grid--two">
+        <div class="dl-grid dl-grid--three">
           <div class="reveal" style="transition-delay:.04s">
             <article class="dl-card">
               <div class="dl-head">
@@ -1335,9 +1342,27 @@
               <p class="dl-hash">v6.9.5 · versionCode 55</p>
             </article>
           </div>
+
+          <div class="reveal" style="transition-delay:.12s">
+            <article class="dl-card">
+              <div class="dl-head">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="6" width="8" height="13" rx="1.6"/>
+                  <rect x="14" y="5" width="8" height="13" rx="1.6"/>
+                  <path d="M10 12.5h4"/>
+                  <path d="M8.5 20h7"/>
+                </svg>
+                <h3>救机桥 · 手机对手机</h3>
+              </div>
+              <p class="dl-meta">安卓 8 以上 · 29 KB · .apk<br>没有电脑时的替代方案：一根 OTG 线把两台手机连起来，这台当主机，走 USB 上的 adb 去救那台。</p>
+              <a class="btn btn-primary" href="https://github.com/to701/rescue-site/releases/latest/download/RescueBridge-v1.0.apk">下载救机桥</a>
+              <p class="dl-hash">v1.0 · 手机当 ADB 主机</p>
+            </article>
+          </div>
         </div>
 
         <p class="dl-note reveal">电脑端靠 adb 说话，所以手机必须打开「USB 调试」并允许这台电脑。找不到入口的话，在「关于手机」里连点七次版本号，开发者选项就出来了。</p>
+        <p class="dl-note reveal">救机桥不需要电脑，但同样绕不过授权：目标机得开着 USB 调试，并且会弹框，必须有人在它屏幕上点一次「允许」。屏幕已经完全点不动的话，先长按电源键强制重启再插线。</p>
       </div>
     </section>
 
