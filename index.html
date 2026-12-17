@@ -1608,6 +1608,24 @@
 
 </main>
 
+<style>
+  .store-jump{
+    display:flex;align-items:center;gap:14px;
+    margin:20px 0 4px;padding:15px 16px;
+    border:1px solid rgba(0,209,127,.28);border-radius:16px;
+    background:linear-gradient(180deg,rgba(0,209,127,.10),rgba(0,209,127,.03));
+    text-decoration:none;color:inherit;
+  }
+  .store-jump:active{transform:scale(.995)}
+  .sj-ico{
+    flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+    background:rgba(0,209,127,.14);color:var(--accent);
+  }
+  .sj-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .sj-txt b{font-size:14px;font-weight:600;color:#eef7f2;letter-spacing:.01em}
+  .sj-txt em{font-size:12px;font-style:normal;color:rgba(255,255,255,.52);line-height:1.5}
+  .sj-go{flex:none;font-size:12.5px;color:var(--accent);font-weight:600;white-space:nowrap}
+</style>
 <footer class="footer">
   <div class="wrap">
     <div class="footer-top">
@@ -1619,6 +1637,15 @@
     </div>
     <p class="footer-note" style="margin-bottom:8px">国内访问慢时走镜像：<a href="https://cdn.jsdelivr.net/gh/to701/rescue-site@main/" style="color:var(--accent);text-decoration:none">jsDelivr 加速线路</a>（页面与安装包同源，内容是同一份提交）</p>
     <p class="footer-note">免责声明：本工具用于处置你本人拥有或已获授权的设备，请勿用于他人设备。处置结果受系统版本、厂商 ROM 与设备当前状态影响，不保证清除全部威胁。若涉及财产损失或人身安全，请同时报警并联系厂商售后。</p>
+
+    <a class="store-jump" href="https://to701.github.io/">
+      <span class="sj-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/></svg></span>
+      <span class="sj-txt">
+        <b>Touchi store</b>
+        <em>五子棋、救机桥、电脑端都在这里</em>
+      </span>
+      <span class="sj-go">进入 ↗</span>
+    </a>
 
     <!-- 更新日志 -->
     <div class="changelog">
@@ -1646,7 +1673,7 @@
       <span class="foot-cr">©2026</span>
       <a href="#about" data-nav="about">关于我们</a>
       <a href="#license" data-nav="license">开源证书</a>
-      <a href="store.html">更多应用</a>
+      <a href="https://to701.github.io/">更多应用</a>
     </div>
   </div>
 </footer>
