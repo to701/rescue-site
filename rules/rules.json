@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "updated": "2026-12-17",
+  "note": "特征词规则包：只含数据，不含任何代码",
+  "guardWords": [
+    "safeguard", "remoteguard", "kidcontrol", "parentalcontrol",
+    "netspark", "mspy", "spyzie", "hoverwatch", "flexispy", "eyezy",
+    "cocospy", "spyic", "minspy", "theonespy", "phonesheriff",
+    "守护精灵", "安心守护", "快乐守护", "天天守护", "亲情守护",
+    "网课助手", "专注盒子", "时间锁", "屏幕锁屏管理"
+  ],
+  "remoteWords": [
+    "sunlogin", "向日葵", "todesk", "anydesk", "teamviewer", "rustdesk",
+    "airdroid", "airmirror", "splashtop", "parsec", "vysor", "scrcpy",
+    "quicksupport", "remotepc", "awesun", "splashtop", "gotomypc",
+    "远程帮", "远程控制", "远程协助", "deskware"
+  ]
+}
