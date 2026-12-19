@@ -317,7 +317,7 @@ footer{max-width:860px; margin:0 auto; padding:0 20px 60px; color:var(--dim); fo
           <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>
         </svg>
         <b>把 APK 拖到这里</b>
-        <p class="hint">或者 <span class="lnk" id="pick">点这里选文件</span>　·　单包不超过 125 MB　·　全站共 10 个位</p>
+        <p class="hint">或者 <span class="lnk" id="pick">点这里选文件</span>　·　单包 ≤ 70 MB　·　每月 5 个、合计 70 MB · 管理员不限</p>
         <input type="file" id="file" accept=".apk,.apks,.xapk,.exe,.zip" hidden>
       </div>
 
@@ -1204,8 +1204,8 @@ function dangerText(perms) {
 
 async function takeFile(f) {
   if (!PKG_EXT.test(f.name)) { toast('收 .apk / .apks / .xapk / .exe / .zip'); return; }
-  if (f.size > 125 * 1048576) { toast('单个应用最多 125 MB，这个 ' + bytes(f.size)); return; }
-  if (f.size > 50 * 1048576) { toast('这个包 ' + bytes(f.size) + '，超过当前存储套餐的 50 MB 单文件上限，传不上去；规则是 125 MB，要放开得先升 Supabase 付费版'); return; }
+  if (f.size > 70 * 1048576) { toast('每月上传总量就 70 MB，单个包不能超过它，这个 ' + bytes(f.size)); return; }
+  if (f.size > 50 * 1048576) { toast('这个包 ' + bytes(f.size) + '，超过当前存储套餐的 50 MB 单文件上限，传不上去；要放开得先升 Supabase 付费版'); return; }
   S.file = f;
   $('fname').textContent = f.name;
   $('fsize').textContent = bytes(f.size);
@@ -1306,8 +1306,8 @@ $('fclear').onclick = () => {
 $('submit').onclick = async () => {
   if (S.busy || !S.file) return;
   const isAdminNow = S.profile && S.profile.is_admin === true;
-  if (!isAdminNow && (S.quotaUsed || 0) >= 10) {
-    toast('全站一共 10 个应用位，现在满了，得先下架一个才能再传');
+  if (!isAdminNow && ((S.quotaApps || 0) >= 5 || (S.quotaBytes || 0) >= 73400320)) {
+    toast('本月 5 个 / 70 MB 的额度用完了，下月 1 日刷新');
     return;
   }
   const name = $('aname').value.trim();
@@ -1428,22 +1428,28 @@ function renderQuota() {
   if (!el) return;
   if (!S.session) { el.style.display = 'none'; return; }
   const admin = S.profile && S.profile.is_admin === true;
-  sb.rpc('quota_used').then(function (r) {
-    const used = (!r.error && r.data != null) ? Number(r.data) : 0;
-    S.quotaUsed = used;
+  sb.rpc('quota_mine').then(function (r) {
+    let j = (!r.error && r.data) ? r.data : { apps: 0, bytes: 0 };
+    if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { j = { apps: 0, bytes: 0 }; } }
+    const apps = Number(j.apps) || 0;
+    const bytes = Number(j.bytes) || 0;
+    S.quotaApps = apps; S.quotaBytes = bytes;
+    const MB = 1048576;
     if (admin) {
-      el.innerHTML = '<b>管理员账号</b>：应用位不限。单包仍然要 ≤ 125 MB。';
+      el.innerHTML = '<b>管理员账号</b>：数量、体积都不限。';
     } else {
-      const left = Math.max(0, 10 - used);
-      el.innerHTML = '全站一共 <b>10</b> 个应用位，现在 <b>' + used + ' / 10</b>，还剩 <b>' + left + '</b> 个。单包 ≤ 125 MB。'
-        + (left ? '' : '<br><b style="color:#B42318">满了，得先下架一个才能再传。</b>');
+      const leftN = Math.max(0, 5 - apps);
+      const leftB = Math.max(0, 73400320 - bytes);
+      el.innerHTML = '本月额度：<b>' + apps + ' / 5 个</b>，已用 <b>' + (bytes / MB).toFixed(1) + ' MB / 70 MB</b>，'
+        + '还剩 ' + leftN + ' 个、' + (leftB / MB).toFixed(1) + ' MB。下月 1 日归零。'
+        + (leftN && leftB > 0 ? '' : '<br><b style="color:#B42318">这个月传不了了，下个月再来。</b>');
     }
     el.style.display = 'block';
     const btn = $('submit');
-    if (btn && S.file && !admin && used >= 10) { btn.disabled = true; btn.textContent = '全站名额已满'; }
-  }).catch(function () {
-    el.style.display = 'none';
-  });
+    if (btn && S.file && !admin && (apps >= 5 || bytes >= 73400320)) {
+      btn.disabled = true; btn.textContent = '本月额度已用完';
+    }
+  }).catch(function () { el.style.display = 'none'; });
 }
 
 async function loadOwners(ids) {
