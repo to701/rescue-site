@@ -1518,7 +1518,7 @@
           <p class="sec-sub">两端跑的是同一套急救流程。手机还能动，就在手机上做；手机已经点不动了，就把线插到电脑上，由电脑端接管。安装包已用固定发布证书签名，可直接覆盖安装。</p>
         </div>
 
-        <div class="dl-grid dl-grid--three">
+        <div class="dl-grid">
           <div class="reveal" style="transition-delay:.04s">
             <article class="dl-card">
               <div class="dl-head">
@@ -1566,10 +1566,26 @@
               <p class="dl-hash">v1.0 · 手机当 ADB 主机</p>
             </article>
           </div>
+
+          <div class="reveal" style="transition-delay:.16s">
+            <article class="dl-card">
+              <div class="dl-head">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l7 3v6c0 4.4-3 8-7 9-4-1-7-4.6-7-9V6z"/>
+                  <path d="M8.5 12.5l2.4 2.4 4.6-4.8"/>
+                </svg>
+                <h3>彻底清除 · Recovery 包</h3>
+              </div>
+              <p class="dl-meta">TWRP Recovery · 2.8 KB · .zip<br>系统层面被锁死、连 ADB 都进不去时的最后一段路。进 Recovery 直接对文件系统动手，删 device_policy.xml、拆工作资料、清隐藏标记，绕开 PackageManager。</p>
+              <a class="btn btn-primary" href="https://github.com/to701/rescue-site/releases/latest/download/Recovery-cleaner.zip">下载清除包</a>
+              <p class="dl-hash">四件套之四 · 含 guard-clean / recovery-clean</p>
+            </article>
+          </div>
         </div>
 
         <p class="dl-note reveal">电脑端靠 adb 说话，所以手机必须打开「USB 调试」并允许这台电脑。找不到入口的话，在「关于手机」里连点七次版本号，开发者选项就出来了。</p>
         <p class="dl-note reveal">救机桥不需要电脑，但同样绕不过授权：目标机得开着 USB 调试，并且会弹框，必须有人在它屏幕上点一次「允许」。屏幕已经完全点不动的话，先长按电源键强制重启再插线。</p>
+        <p class="dl-note reveal">这四件（电脑端 / 安卓端 / 救机桥 / 彻底清除）在商店里也各有一页完整说明，含版本记录与后面的更新：<a href="https://to701.github.io/">to701.github.io →</a></p>
       </div>
     </section>
 
