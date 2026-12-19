@@ -317,7 +317,7 @@ footer{max-width:860px; margin:0 auto; padding:0 20px 60px; color:var(--dim); fo
           <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>
         </svg>
         <b>把 APK 拖到这里</b>
-        <p class="hint">或者 <span class="lnk" id="pick">点这里选文件</span>　·　单包不超过 125 MB　·　每月最多 10 个</p>
+        <p class="hint">或者 <span class="lnk" id="pick">点这里选文件</span>　·　单包不超过 125 MB　·　全站共 10 个位</p>
         <input type="file" id="file" accept=".apk,.apks,.xapk,.exe,.zip" hidden>
       </div>
 
@@ -1307,7 +1307,7 @@ $('submit').onclick = async () => {
   if (S.busy || !S.file) return;
   const isAdminNow = S.profile && S.profile.is_admin === true;
   if (!isAdminNow && (S.quotaUsed || 0) >= 10) {
-    toast('本月 10 个额度用完了，下月 1 日刷新');
+    toast('全站一共 10 个应用位，现在满了，得先下架一个才能再传');
     return;
   }
   const name = $('aname').value.trim();
@@ -1428,22 +1428,22 @@ function renderQuota() {
   if (!el) return;
   if (!S.session) { el.style.display = 'none'; return; }
   const admin = S.profile && S.profile.is_admin === true;
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const used = (S.mine || []).filter(function (x) {
-    return x.created_at && new Date(x.created_at).getTime() >= monthStart;
-  }).length;
-  S.quotaUsed = used;
-  if (admin) {
-    el.innerHTML = '<b>管理员账号</b>：上传数量不限。单包仍然要 ≤ 125 MB。';
-  } else {
-    const left = Math.max(0, 10 - used);
-    el.innerHTML = '本月已上传 <b>' + used + ' / 10</b>，还剩 <b>' + left + '</b> 个，下月 1 日自动刷新。单包 ≤ 125 MB。'
-      + (left ? '' : '<br><b style="color:#B42318">本月额度用完了，删掉的不退额度，等下个月。</b>');
-  }
-  el.style.display = 'block';
-  const btn = $('submit');
-  if (btn && S.file && !admin && used >= 10) { btn.disabled = true; btn.textContent = '本月额度已用完'; }
+  sb.rpc('quota_used').then(function (r) {
+    const used = (!r.error && r.data != null) ? Number(r.data) : 0;
+    S.quotaUsed = used;
+    if (admin) {
+      el.innerHTML = '<b>管理员账号</b>：应用位不限。单包仍然要 ≤ 125 MB。';
+    } else {
+      const left = Math.max(0, 10 - used);
+      el.innerHTML = '全站一共 <b>10</b> 个应用位，现在 <b>' + used + ' / 10</b>，还剩 <b>' + left + '</b> 个。单包 ≤ 125 MB。'
+        + (left ? '' : '<br><b style="color:#B42318">满了，得先下架一个才能再传。</b>');
+    }
+    el.style.display = 'block';
+    const btn = $('submit');
+    if (btn && S.file && !admin && used >= 10) { btn.disabled = true; btn.textContent = '全站名额已满'; }
+  }).catch(function () {
+    el.style.display = 'none';
+  });
 }
 
 async function loadOwners(ids) {
