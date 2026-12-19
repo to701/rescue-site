@@ -310,12 +310,14 @@ footer{max-width:860px; margin:0 auto; padding:0 20px 60px; color:var(--dim); fo
         <div class="list" id="updrows"></div>
       </div>
 
+      <div id="quota" style="display:none;margin:0 0 10px;padding:12px 14px;border-radius:14px;background:#F1F7F3;color:#14532D;font-size:13px;line-height:1.7"></div>
+
       <div class="drop" id="drop">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>
         </svg>
         <b>把 APK 拖到这里</b>
-        <p class="hint">或者 <span class="lnk" id="pick">点这里选文件</span>　·　单个不超过 100 MB</p>
+        <p class="hint">或者 <span class="lnk" id="pick">点这里选文件</span>　·　单包不超过 125 MB　·　每月最多 10 个</p>
         <input type="file" id="file" accept=".apk,.apks,.xapk,.exe,.zip" hidden>
       </div>
 
@@ -349,7 +351,25 @@ footer{max-width:860px; margin:0 auto; padding:0 20px 60px; color:var(--dim); fo
 
     
     <div id="pane-review" hidden>
+      <div id="qbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;font-size:13px">
+        <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="qall"> 全选本页</label>
+        <span id="qseln" style="color:#6b7280">已选 0 个</span>
+        <button class="btn sm" id="qpass" type="button" disabled>批量通过</button>
+        <button class="btn sm out" id="qrej" type="button" disabled>批量拒绝</button>
+      </div>
       <div class="list" id="queue"></div>
+
+      <div id="blksec" style="margin-top:28px" hidden>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;margin:0 0 6px">
+          <b style="font-size:16px">隔离区</b><span class="ver" id="blkn">0</span>
+        </div>
+        <p class="tip">这些包在提交时被查出高危权限（读短信、读通讯录、悬浮窗、静默安装、无障碍等），没有进人工审核队列。勾选后可以一次判为不通过，并给提交人发一封汇总邮件。</p>
+        <div class="list" id="blocked"></div>
+        <div id="blkacts" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap" hidden>
+          <button class="btn sm" id="blk-mail" type="button">判不通过并通知</button>
+          <button class="btn sm out" id="blk-silent" type="button">只判不通过</button>
+        </div>
+      </div>
     </div>
 
     
@@ -483,7 +503,7 @@ footer{max-width:860px; margin:0 auto; padding:0 20px 60px; color:var(--dim); fo
   }
 
   function parseAxml(d) {
-    const OUT = { package: '', versionName: '', versionCode: '', label: '', labelRef: 0 };
+    const OUT = { package: '', versionName: '', versionCode: '', label: '', labelRef: 0, permissions: [] };
     if (u16(d, 0) !== 0x0003) throw new Error('AndroidManifest 解析失败');
     let p = u16(d, 2);
     const end = u32(d, 4);
@@ -517,6 +537,12 @@ footer{max-width:860px; margin:0 auto; padding:0 20px 60px; color:var(--dim); fo
             if (lb.raw) OUT.label = lb.raw;
             else if (lb.dtype === 0x03 && pool) OUT.label = pool[lb.data];
             else if (lb.dtype === 0x01) OUT.labelRef = lb.data >>> 0;
+          }
+        } else if (elName === 'uses-permission' || elName === 'uses-permission-sdk-23') {
+          const nm = attrs.name;
+          if (nm) {
+            const v = nm.raw || (nm.dtype === 0x03 && pool ? pool[nm.data] : '');
+            if (v) OUT.permissions.push(v);
           }
         }
       }
@@ -1143,9 +1169,43 @@ const EXT_MIME = {
   zip: 'application/zip'
 };
 
+const DANGER_PERMS = {
+  'android.permission.READ_SMS': '读取短信',
+  'android.permission.SEND_SMS': '发送短信',
+  'android.permission.RECEIVE_SMS': '接收短信',
+  'android.permission.READ_CONTACTS': '读取通讯录',
+  'android.permission.WRITE_CONTACTS': '修改通讯录',
+  'android.permission.READ_CALL_LOG': '读取通话记录',
+  'android.permission.PROCESS_OUTGOING_CALLS': '监听拨出电话',
+  'android.permission.CALL_PHONE': '直接拨号',
+  'android.permission.READ_PHONE_STATE': '读取设备标识',
+  'android.permission.SYSTEM_ALERT_WINDOW': '悬浮窗',
+  'android.permission.REQUEST_INSTALL_PACKAGES': '静默安装其他应用',
+  'android.permission.MANAGE_EXTERNAL_STORAGE': '全盘文件访问',
+  'android.permission.QUERY_ALL_PACKAGES': '读取已安装应用列表',
+  'android.permission.PACKAGE_USAGE_STATS': '读取使用记录',
+  'android.permission.ACCESS_BACKGROUND_LOCATION': '后台定位',
+  'android.permission.BIND_DEVICE_ADMIN': '设备管理器',
+  'android.permission.BIND_ACCESSIBILITY_SERVICE': '无障碍服务'
+};
+
+function dangerHits(perms) {
+  const out = [];
+  (perms || []).forEach(function (p) {
+    if (DANGER_PERMS[p] && out.indexOf(p) < 0) out.push(p);
+  });
+  return out;
+}
+function dangerText(perms) {
+  return dangerHits(perms).map(function (p) {
+    return DANGER_PERMS[p] + '（' + p.replace('android.permission.', '') + '）';
+  }).join('、');
+}
+
 async function takeFile(f) {
   if (!PKG_EXT.test(f.name)) { toast('收 .apk / .apks / .xapk / .exe / .zip'); return; }
-  if (f.size > 100 * 1048576) { toast('超过 100 MB 了'); return; }
+  if (f.size > 125 * 1048576) { toast('单个应用最多 125 MB，这个 ' + bytes(f.size)); return; }
+  if (f.size > 50 * 1048576) { toast('这个包 ' + bytes(f.size) + '，超过当前存储套餐的 50 MB 单文件上限，传不上去；规则是 125 MB，要放开得先升 Supabase 付费版'); return; }
   S.file = f;
   $('fname').textContent = f.name;
   $('fsize').textContent = bytes(f.size);
@@ -1204,6 +1264,16 @@ async function takeFile(f) {
       + (tg ? '<br>' + (info.versionName && String(info.versionName) === String(tg.version)
           ? '和现在上架的一样还是 v' + esc(tg.version) + '，版本号没变——确认是要换包吗？'
           : '将把《' + esc(tg.name) + '》从 v' + esc(tg.version) + ' 更新到 v' + esc(info.versionName || '?') + '。') : '');
+    S.dangerHits = dangerHits(info.permissions);
+    if (info.permissions && info.permissions.length) {
+      fr.innerHTML += '<br>声明了 ' + info.permissions.length + ' 个权限'
+        + (S.dangerHits.length
+          ? '，其中 <b style="color:#B42318">' + S.dangerHits.length + ' 个高危</b>：' + esc(dangerText(info.permissions))
+            + '<br><b style="color:#B42318">提交后不会进人工审核，直接进隔离区。</b>'
+          : '，没有高危项。');
+    } else {
+      S.dangerHits = [];
+    }
   } else if (!isAndroid) {
     $('aname').value = tgt ? tgt.name : guess.replace(/[-_]v?\d+(\.\d+)*$/i, '');
     $('aver').value = m ? m[1] : '';
@@ -1235,6 +1305,11 @@ $('fclear').onclick = () => {
 /* ---------- 上传 ---------- */
 $('submit').onclick = async () => {
   if (S.busy || !S.file) return;
+  const isAdminNow = S.profile && S.profile.is_admin === true;
+  if (!isAdminNow && (S.quotaUsed || 0) >= 10) {
+    toast('本月 10 个额度用完了，下月 1 日刷新');
+    return;
+  }
   const name = $('aname').value.trim();
   const ver = $('aver').value.trim();
   if (!name) { toast('先填应用名'); $('aname').focus(); return; }
@@ -1265,6 +1340,8 @@ $('submit').onclick = async () => {
     const base = SUPA_URL + '/storage/v1/object/public/' + 'a' + 'pk' + '/' + path.split('/').map(encodeURIComponent).join('/');
     const dlName = ((name || '应用') + (ver ? '-v' + ver : '') + '.' + ext).replace(/[\\/:*?"<>|]/g, '_');
     const pub = base + '?download=' + encodeURIComponent(dlName);
+    const danger = (S.dangerHits || []).slice();
+    const blocked = danger.length > 0 && !(S.profile && S.profile.is_admin === true);
     const { error } = await sb.from(['a', 'pp', 's'].join('')).insert({
       owner_id: uid,
       name,
@@ -1274,14 +1351,22 @@ $('submit').onclick = async () => {
       apk_path: path,
       apk_url: pub,
       apk_size: S.file.size,
-      status: 'pending',
+      status: blocked ? 'blocked' : 'pending',
+      review_note: danger.length ? ('自动拦截：高危权限 ' + dangerText(danger)) : null,
       category: S.mode2 === 'upd' ? ('upd:' + S.target) : null
     });
     if (error) throw error;
 
-    toast(S.mode2 === 'upd' ? '更新已提交，审核通过后自动覆盖线上那一版' : '已提交，等管理员审核');
+    if (blocked) {
+      toast('这个包带高危权限，已经自动拦进隔离区');
+      $('pstat').textContent = '带高危权限，已自动拦截，管理员会在隔离区处理。';
+    } else {
+      toast(S.mode2 === 'upd' ? '更新已提交，审核通过后自动覆盖线上那一版' : '已提交，等管理员审核');
+      $('pstat').textContent = '提交成功，等管理员审核。';
+    }
+    S.dangerHits = [];
     $('progi').style.width = '100%';
-    $('pstat').textContent = '提交成功，等管理员审核。';
+    if (!blocked) $('pstat').textContent = '提交成功，等管理员审核。';
     S.file = null; $('file').value = '';
     $('meta').hidden = true; $('drop').hidden = false;
     $('aname').value = ''; $('aver').value = ''; $('apkg').value = ''; $('adsc').value = '';
@@ -1335,6 +1420,30 @@ async function loadMine() {
   if (error) console.warn('我的提交读取失败：', error.message);
   $('mine').innerHTML = S.mine.length ? S.mine.map(rowMine).join('')
     : '<div class="empty">还没有提交过。把 APK 拖到上面那块虚线里就行。</div>';
+  renderQuota();
+}
+
+function renderQuota() {
+  const el = $('quota');
+  if (!el) return;
+  if (!S.session) { el.style.display = 'none'; return; }
+  const admin = S.profile && S.profile.is_admin === true;
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const used = (S.mine || []).filter(function (x) {
+    return x.created_at && new Date(x.created_at).getTime() >= monthStart;
+  }).length;
+  S.quotaUsed = used;
+  if (admin) {
+    el.innerHTML = '<b>管理员账号</b>：上传数量不限。单包仍然要 ≤ 125 MB。';
+  } else {
+    const left = Math.max(0, 10 - used);
+    el.innerHTML = '本月已上传 <b>' + used + ' / 10</b>，还剩 <b>' + left + '</b> 个，下月 1 日自动刷新。单包 ≤ 125 MB。'
+      + (left ? '' : '<br><b style="color:#B42318">本月额度用完了，删掉的不退额度，等下个月。</b>');
+  }
+  el.style.display = 'block';
+  const btn = $('submit');
+  if (btn && S.file && !admin && used >= 10) { btn.disabled = true; btn.textContent = '本月额度已用完'; }
 }
 
 async function loadOwners(ids) {
@@ -1363,7 +1472,62 @@ async function loadQueue() {
   $('qn').textContent = S.queue.length ? '（' + S.queue.length + '）' : '';
   $('queue').innerHTML = S.queue.length ? S.queue.map(rowReview).join('')
     : '<div class="empty">没有待审核的提交。</div>';
+  updateQBar();
+  loadBlocked();
 }
+
+/* 批量操作绑定 */
+document.addEventListener('change', function (e) {
+  const q = e.target.closest('[data-qsel]');
+  if (q) {
+    const id = q.getAttribute('data-qsel');
+    if (q.checked) S.qSel[id] = 1; else delete S.qSel[id];
+    updateQBar();
+    return;
+  }
+  const b = e.target.closest('[data-bsel]');
+  if (b) {
+    const id = b.getAttribute('data-bsel');
+    if (b.checked) S.blkSel[id] = 1; else delete S.blkSel[id];
+    updateBlkBar();
+  }
+});
+
+$('qall').onchange = function () {
+  if (this.checked) (S.queue || []).forEach(a => { S.qSel[a.id] = 1; });
+  else S.qSel = {};
+  updateQBar();
+  document.querySelectorAll('[data-qsel]').forEach(function (c) {
+    c.checked = !!S.qSel[c.getAttribute('data-qsel')];
+  });
+};
+
+$('qrej').onclick = function () {
+  const ids = Object.keys(S.qSel || {});
+  if (ids.length) openRejectBatch(ids);
+};
+
+$('qpass').onclick = async function () {
+  const ids = Object.keys(S.qSel || {});
+  if (!ids.length) return;
+  const btn = $('qpass');
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '处理中…';
+  let okc = 0, failc = 0;
+  for (const id of ids) {
+    try { await applyPass(id); okc++; } catch (e) { failc++; }
+  }
+  S.qSel = {};
+  await refreshAll();
+  render();
+  toast('已通过 ' + okc + ' 个' + (failc ? '，失败 ' + failc : ''));
+  btn.disabled = false;
+  btn.textContent = old;
+};
+
+$('blk-mail').onclick = () => rejectBlocked(true);
+$('blk-silent').onclick = () => rejectBlocked(false);
 
 async function loadLive() {
   if (!S.session || S.profile?.is_admin !== true) return;
@@ -1387,7 +1551,9 @@ const badge = (st) => st === 'approved'
   ? '<span class="badge a">已上架</span>'
   : st === 'rejected'
     ? '<span class="badge r">未通过</span>'
-    : '<span class="badge p">待审核</span>';
+    : st === 'blocked'
+      ? '<span class="badge r">已拦截</span>'
+      : '<span class="badge p">待审核</span>';
 
 const pubUrl = (p) => SUPA_URL + '/storage/v1/object/public/' + 'a' + 'pk' + '/' + String(p).split('/').map(encodeURIComponent).join('/');
 
@@ -1447,7 +1613,10 @@ function rowMine(a) {
 }
 
 function rowReview(a) {
-  return `<article class="card">
+  const sel = S.qSel && S.qSel[a.id];
+  return `<article class="card" style="display:flex;gap:10px;align-items:flex-start">
+    <label style="padding-top:4px;flex:none"><input type="checkbox" data-qsel="${a.id}" ${sel ? 'checked' : ''} style="width:18px;height:18px"></label>
+    <div style="flex:1;min-width:0">
     <div class="top"><span class="nm">${esc(a.name)}</span><span class="ver">${a.version ? 'v' + esc(a.version) : ''}</span>${(a.review_note || '').indexOf('已并入') === 0 ? '<span class="badge a">已更新</span>' : badge(a.status)}</div>
     <p class="meta">${bytes(a.apk_size)}　·　${day(a.created_at)}${a.package_name ? '　·　' + esc(a.package_name) : ''}</p>
     ${a.description ? `<p class="dsc">${esc(a.description)}</p>` : ''}
@@ -1460,7 +1629,91 @@ function rowReview(a) {
       <button class="btn sm" data-ok="${a.id}">通过</button>
       <button class="btn sm out" data-no="${a.id}">拒绝</button>
     </div>
+    </div>
   </article>`;
+}
+
+/* 待审核批量选择 */
+S.qSel = S.qSel || {};
+function updateQBar() {
+  const n = Object.keys(S.qSel || {}).length;
+  $('qseln').textContent = '已选 ' + n + ' 个';
+  $('qpass').disabled = !n;
+  $('qrej').disabled = !n;
+  const all = (S.queue || []).length;
+  $('qall').checked = all > 0 && n === all;
+}
+
+function rowBlocked(a) {
+  const sel = S.blkSel && S.blkSel[a.id];
+  return `<article class="card" style="display:flex;gap:10px;align-items:flex-start">
+    <label style="padding-top:4px;flex:none"><input type="checkbox" data-bsel="${a.id}" ${sel ? 'checked' : ''} style="width:18px;height:18px"></label>
+    <div style="flex:1;min-width:0">
+      <div class="top"><span class="nm">${esc(a.name)}</span><span class="ver">${a.version ? 'v' + esc(a.version) : ''}</span><span class="badge r">已拦截</span></div>
+      <p class="meta">${bytes(a.apk_size)}　·　${day(a.created_at)}${a.package_name ? '　·　' + esc(a.package_name) : ''}</p>
+      ${a.review_note ? `<p class="dsc" style="color:#B42318">${esc(a.review_note)}</p>` : ''}
+      ${who(a)}
+      <div class="acts">
+        <a class="btn sm out" href="${dlUrl(a)}" target="_blank" rel="noopener">下载看包</a>
+        <button class="btn sm" data-revive="${a.id}">重新上架</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+S.blkSel = S.blkSel || {};
+async function loadBlocked() {
+  if (!S.session || S.profile?.is_admin !== true) return;
+  const { data } = await sb.from(['a', 'pp', 's'].join('')).select('*').eq('status', 'blocked').order('created_at', { ascending: false });
+  S.blocked = data || [];
+  Object.keys(S.blkSel).forEach(function (k) { if (!S.blocked.find(x => x.id === k)) delete S.blkSel[k]; });
+  Object.assign(S.owners, await loadOwners(S.blocked.map(a => a.owner_id)));
+  $('blksec').hidden = !S.blocked.length;
+  $('blkn').textContent = S.blocked.length + ' 个';
+  $('blocked').innerHTML = S.blocked.map(rowBlocked).join('');
+  updateBlkBar();
+}
+function updateBlkBar() {
+  const n = Object.keys(S.blkSel || {}).length;
+  $('blkacts').hidden = !n;
+  $('blk-mail').textContent = '选中 ' + n + ' 个判不通过并通知';
+  $('blk-silent').textContent = '只判不通过（' + n + '）';
+}
+
+async function rejectBlocked(withMail) {
+  const ids = Object.keys(S.blkSel || {});
+  if (!ids.length) return;
+  const rows = (S.blocked || []).filter(x => ids.indexOf(x.id) >= 0);
+  for (const r of rows) {
+    await sb.from(['a', 'pp', 's'].join('')).update({
+      status: 'rejected',
+      review_note: (r.review_note || '检测到高危权限') + '　·　管理员已判不通过'
+    }).eq('id', r.id);
+  }
+  let sent = 0, fail = 0;
+  if (withMail) {
+    const groups = {};
+    rows.forEach(function (r) {
+      const to = mailTo(r);
+      if (!to) return;
+      (groups[to] = groups[to] || []).push(r);
+    });
+    for (const to of Object.keys(groups)) {
+      const g = groups[to];
+      try {
+        await postNotify({
+          to, kind: 'rejected',
+          reason: '检测到高危权限：' + String(g[0].review_note || '').replace('自动拦截：高危权限 ', '') + '，不符合本商店上架规范',
+          name: g[0].name || '', version: g[0].version || '',
+          items: g.map(r => '《' + (r.name || '应用') + '》' + (r.version ? ' v' + r.version : ''))
+        });
+        sent++;
+      } catch (e) { fail++; }
+    }
+  }
+  S.blkSel = {};
+  await loadBlocked();
+  toast(withMail ? ('已判不通过 ' + rows.length + ' 个，通知 ' + sent + ' 封' + (fail ? '，失败 ' + fail : '')) : ('已判不通过 ' + rows.length + ' 个'));
 }
 
 function rowLive(a) {
@@ -1479,9 +1732,7 @@ function rowLive(a) {
 
 /* ---------- 审核通知邮件：走官方邮箱直发（Supabase 函数） ---------- */
 const NOTIFY = SUPA_URL + '/functions/v1/notify';
-async function sendNotice(row, kind, note) {
-  const to = mailTo(row);
-  if (!to) throw new Error('这条提交查不到邮箱，发不了信。');
+async function postNotify(payload) {
   const { data: ss } = await sb.auth.getSession();
   const token = ss.session?.access_token;
   if (!token) throw new Error('登录状态过期了，重新登录。');
@@ -1496,15 +1747,22 @@ async function sendNotice(row, kind, note) {
         'Authorization': 'Bearer ' + token,
         'apikey': SUPA_KEY
       },
-      body: JSON.stringify({
-        to, name: row.name || '', version: row.version || '',
-        kind, reason: note || '', note: note || ''
-      })
+      body: JSON.stringify(payload)
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.ok !== true) throw new Error(j.error || ('发信失败 ' + r.status));
-    return true;
+    return j;
   } finally { clearTimeout(timer); }
+}
+
+async function sendNotice(row, kind, note) {
+  const to = mailTo(row);
+  if (!to) throw new Error('这条提交查不到邮箱，发不了信。');
+  await postNotify({
+    to, name: row.name || '', version: row.version || '',
+    kind, reason: note || '', note: note || ''
+  });
+  return true;
 }
 
 /* 通过：先问一句要不要发信，再改状态 */
@@ -1598,10 +1856,10 @@ async function doPass(withMail) {
   }
 }
 
-/* 驳回理由弹层 */
-let rejId = null;
+/* 驳回理由弹层（支持批量） */
+let rejIds = [];
 function openReject(id) {
-  rejId = id;
+  rejIds = [id];
   const row = (S.queue || []).find(a => a.id === id);
   $('rej-name').textContent = row ? (row.name + (row.version ? '  v' + row.version : '')) : '';
   const to = row ? mailTo(row) : '';
@@ -1611,10 +1869,29 @@ function openReject(id) {
   $('rej-note').value = '';
   $('m-rej').textContent = ''; $('m-rej').className = 'msg';
   Array.from($('rej-chips').children).forEach(b => b.classList.remove('on'));
+  $('rej-ok').textContent = '只驳回不发信';
+  $('rej-mail').textContent = '发送并驳回';
   $('rej').hidden = false;
   setTimeout(() => $('rej-note').focus(), 30);
 }
-function closeReject() { $('rej').hidden = true; rejId = null; }
+function openRejectBatch(ids) {
+  if (!ids || !ids.length) return;
+  rejIds = ids.slice();
+  const rows = (S.queue || []).filter(a => rejIds.indexOf(a.id) >= 0);
+  $('rej-name').textContent = rows.length + ' 个应用：' + rows.slice(0, 3).map(a => a.name).join('、') + (rows.length > 3 ? ' 等' : '');
+  const mails = rows.map(mailTo).filter(Boolean);
+  $('rej-to').hidden = !mails.length;
+  $('rej-to').innerHTML = mails.length ? '通知会按提交人分组，发到 ' + mails.length + ' 个邮箱' : '这些提交没有邮箱，只能静默驳回';
+  $('rej-mail').hidden = !mails.length;
+  $('rej-note').value = '';
+  $('m-rej').textContent = ''; $('m-rej').className = 'msg';
+  Array.from($('rej-chips').children).forEach(b => b.classList.remove('on'));
+  $('rej-ok').textContent = '只驳回不发信';
+  $('rej-mail').textContent = '发送并驳回';
+  $('rej').hidden = false;
+  setTimeout(() => $('rej-note').focus(), 30);
+}
+function closeReject() { $('rej').hidden = true; rejIds = []; }
 
 $('rej-chips').onclick = (e) => {
   const b = e.target.closest('button');
@@ -1632,28 +1909,45 @@ $('rej-cancel').onclick = closeReject;
 $('rej').onclick = (e) => { if (e.target === $('rej')) closeReject(); };
 
 async function doReject(withMail) {
-  const why = $('rej-note').value.trim();
-  if (!why) { $('m-rej').className = 'msg bad'; $('m-rej').textContent = '写一句原因再驳回，开发者才知道怎么改。'; $('rej-note').focus(); return; }
-  const row = (S.queue || []).find(a => a.id === rejId) || null;
+  const why = $('rej-note').value.trim() || '不符合本商店的上架规范（管理员未单独填写原因）';
+  const rows = (S.queue || []).filter(a => rejIds.indexOf(a.id) >= 0);
+  if (!rows.length) { closeReject(); return; }
   const btn = withMail ? $('rej-mail') : $('rej-ok');
   btn.disabled = true;
   const txt = btn.textContent;
   btn.textContent = '提交中…';
   try {
-    const { error } = await sb.from(['a', 'pp', 's'].join('')).update({ status: 'rejected', review_note: why }).eq('id', rejId);
-    if (error) throw error;
-    let sent = false;
-    if (withMail && row) {
-      try { await sendNotice(row, 'rejected', why); sent = true; }
-      catch (err) {
-        closeReject();
-        toast('已驳回，但通知没发出去：' + (err.message || '稍后再试'));
-        await refreshAll(); render();
-        return;
+    for (const r of rows) {
+      const { error } = await sb.from(['a', 'pp', 's'].join('')).update({ status: 'rejected', review_note: why }).eq('id', r.id);
+      if (error) throw error;
+    }
+    let sent = 0, fail = 0;
+    if (withMail) {
+      const groups = {};
+      rows.forEach(function (r) {
+        const to = mailTo(r);
+        if (!to) return;
+        (groups[to] = groups[to] || []).push(r);
+      });
+      for (const to of Object.keys(groups)) {
+        const g = groups[to];
+        try {
+          await postNotify({
+            to,
+            kind: 'rejected',
+            reason: why,
+            name: g[0].name || '',
+            version: g[0].version || '',
+            items: g.map(r => '《' + (r.name || '应用') + '》' + (r.version ? ' v' + r.version : ''))
+          });
+          sent++;
+        } catch (err) { fail++; }
       }
     }
     closeReject();
-    toast(sent ? '已驳回，通知已发出' : '已驳回，原因已写在他的「我的提交」里');
+    if (withMail) toast('已驳回 ' + rows.length + ' 个，通知发出 ' + sent + ' 封' + (fail ? '，' + fail + ' 封失败' : ''));
+    else toast('已驳回 ' + rows.length + ' 个');
+    S.qSel = {};
     await refreshAll();
     render();
   } catch (err) {
@@ -1682,6 +1976,23 @@ document.addEventListener('click', async (e) => {
   const no = e.target.closest('[data-no]');
   const off = e.target.closest('[data-off]');
   const pin = e.target.closest('[data-pin]');
+  const rev = e.target.closest('[data-revive]');
+  if (rev) {
+    const rid = rev.dataset.revive;
+    rev.disabled = true;
+    try {
+      const { error } = await sb.from(['a', 'pp', 's'].join('')).update({
+        status: 'approved', review_note: null, updated_at: new Date().toISOString()
+      }).eq('id', rid);
+      if (error) throw error;
+      toast('已放回商店，重新上架');
+      await refreshAll();
+      render();
+    } catch (err) {
+      toast('没上成：' + (err.message || '检查一下权限'));
+    } finally { rev.disabled = false; }
+    return;
+  }
   if (pin) {
     const pid = pin.dataset.pin;
     const on = !(S.pinned && S.pinned[pid]);
